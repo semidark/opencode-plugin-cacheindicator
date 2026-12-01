@@ -83,6 +83,7 @@ function cacheSegment(messages, boundary, ttlMs, now) {
 var gui_default = import_gui.Plugin.define({
   setup(ctx) {
     const ttlMs = (typeof ctx.options.cacheTtlMinutes === "number" ? ctx.options.cacheTtlMinutes : 5) * 60000;
+    const debug = ctx.options.debug === true;
     ctx.add(import_gui.Slot, {
       at: "session.header",
       order: -20,
@@ -92,6 +93,35 @@ var gui_default = import_gui.Plugin.define({
         const [now, setNow] = import_solid_js.createSignal(Date.now());
         const [usageVersion, setUsageVersion] = import_solid_js.createSignal(0);
         let version = 0;
+        let lastDiagnostic = "";
+        const diagnose = (reason, event) => import_solid_js.untrack(() => {
+          if (!debug)
+            return;
+          const session = props.session;
+          const data = session.server.data;
+          const boundary = data.session.get(session.id)?.revert?.messageID;
+          const messages = data.session.message.list(session.id);
+          const latest = latestUsage(messages, boundary);
+          console.info("cache indicator diagnostic", JSON.stringify({
+            reason,
+            sessionID: session.id,
+            serverID: session.server.id,
+            active: props.active,
+            connected: session.server.connected,
+            eventMessageID: event?.data.assistantMessageID,
+            eventTime: event?.created,
+            messageCount: messages.length,
+            boundary,
+            latestMessageID: latest?.id,
+            created: latest?.time.created,
+            completed: latest?.time.completed,
+            cacheRead: latest?.tokens.cache.read,
+            cacheWrite: latest?.tokens.cache.write,
+            now: Date.now(),
+            ttlMs,
+            displayed: label.textContent
+          }));
+        });
         import_solid_js.createEffect(() => {
           const session = props.session;
           if (!props.active || !session.server.connected)
@@ -101,16 +131,19 @@ var gui_default = import_gui.Plugin.define({
           const refreshUsage = (event) => {
             if (event.data.sessionID !== sessionID)
               return;
+            diagnose("completion event", event);
             queueMicrotask(() => {
               if (!active)
                 return;
               setNow(Date.now());
               setUsageVersion(++version);
+              diagnose("after completion event", event);
             });
           };
           const data = session.server.data;
           const stopEnded = data.on("session.step.ended", refreshUsage);
           const stopFailed = data.on("session.step.failed", refreshUsage);
+          diagnose("subscribe");
           setNow(Date.now());
           const timer = setInterval(() => setNow(Date.now()), 15000);
           import_solid_js.onCleanup(() => {
@@ -134,6 +167,14 @@ var gui_default = import_gui.Plugin.define({
           if (!cache)
             return;
           label.textContent = `· Cache: ${cache.hit}${cache.rest}`;
+          if (debug) {
+            const latest = latestUsage(data.session.message.list(session.id), info?.revert?.messageID);
+            const diagnostic = `${session.server.id}:${session.id}:${latest?.id}:${latest?.time.completed}:${cache.remaining !== undefined && cache.remaining <= 0}`;
+            if (diagnostic !== lastDiagnostic) {
+              lastDiagnostic = diagnostic;
+              diagnose("render");
+            }
+          }
           label.title = cache.remaining === undefined ? "No cache activity reported for the latest step." : cache.remaining <= 0 ? "Estimated cache lifetime has expired. Provider TTL is not reported by OpenCode." : "Estimated cache lifetime remaining. Provider TTL is not reported by OpenCode.";
         });
         return label;

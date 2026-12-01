@@ -4,7 +4,7 @@ type Message = ReturnType<Plugin.Context["data"]["session"]["message"]["list"]>[
 type Assistant = Extract<Message, { type: "assistant" }>
 type AssistantUsage = Assistant & { tokens: NonNullable<Assistant["tokens"]> }
 
-function latestUsage(messages: ReadonlyArray<Message>, boundary?: string): AssistantUsage | undefined {
+export function latestUsage(messages: ReadonlyArray<Message>, boundary?: string): AssistantUsage | undefined {
   const boundaryIndex = boundary ? messages.findIndex((message) => message.id === boundary) : -1
   if (boundary && boundaryIndex === -1) return undefined
   const end = boundaryIndex === -1 ? messages.length : boundaryIndex

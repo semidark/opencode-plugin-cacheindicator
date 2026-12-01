@@ -32,6 +32,7 @@ function host(options: Record<string, unknown> = {}) {
   const [messages, setMessages] = createSignal<any[]>([])
   const [boundary, setBoundary] = createSignal<string | undefined>()
   const listeners = new Map<string, Set<(event: any) => void>>()
+  const diagnostics: any[] = []
   const data = {
     on(type: string, listener: (event: any) => void) {
       const handlers = listeners.get(type) ?? new Set()
@@ -48,16 +49,21 @@ function host(options: Record<string, unknown> = {}) {
   const module = { exports: {} as any }
   runInNewContext(readFileSync(import.meta.dir + "/gui-experimental.cjs", "utf8"), {
     module, document: { createElement: () => ({}) }, Date: Clock, queueMicrotask,
+    console: { info: (_message: string, detail: string) => diagnostics.push(JSON.parse(detail)) },
     setInterval: (fn: () => void) => { timers.add(fn); return fn },
     clearInterval: (fn: () => void) => timers.delete(fn),
     require: (name: string) => name === "solid-js"
-      ? { createEffect, createSignal, onCleanup: (fn: () => void) => current.cleanups.push(fn) }
+      ? { createEffect, createSignal, onCleanup: (fn: () => void) => current.cleanups.push(fn), untrack: (fn: () => any) => {
+        const previous = current
+        current = undefined
+        try { return fn() } finally { current = previous }
+      } }
       : { Plugin: { define: (value: any) => value }, Slot: {} },
   })
   module.exports.default.setup({ options, add: (_: any, item: any) => { contribution = item } })
   const label = contribution.render(props)
   return {
-    contribution, label, timers, listeners, setActive, setConnected, setMessages, setBoundary, setSession, server,
+    contribution, label, timers, listeners, diagnostics, setActive, setConnected, setMessages, setBoundary, setSession, server,
     emit(type: string, sessionID: string) { for (const listener of listeners.get(type) ?? []) listener({ data: { sessionID } }) },
     setTime(time: number) { now = time },
     tick(time: number) { now = time; for (const timer of [...timers]) timer() },
@@ -176,5 +182,34 @@ test("Desktop refreshes reported usage on failed steps but does not manufacture 
   h.emit("session.step.failed", "a")
   await Promise.resolve()
   expect(h.label.textContent).toBe("· Cache: 80% 5m")
+  h.dispose()
+})
+
+test("Desktop diagnostics identify stale usage and a subsequent cold-to-warm refresh", async () => {
+  const h = host({ debug: true })
+  const messages = [assistant("old", 90)]
+  h.setMessages(messages)
+  h.tick(301_001)
+  const cold = h.diagnostics.at(-1)
+  expect(cold.latestMessageID).toBe("old")
+  expect(cold.completed).toBe(1_000)
+  expect(cold.cacheRead).toBe(90)
+  expect(cold.displayed).toBe("· Cache: 90% cold")
+  expect(cold.sessionID).toBe("a")
+  h.emit("session.step.ended", "a")
+  messages.push({ ...assistant("fresh", 80, 20), time: { created: 301_001, completed: 301_001 } })
+  await Promise.resolve()
+  const refreshed = h.diagnostics.at(-1)
+  expect(refreshed.latestMessageID).toBe("fresh")
+  expect(refreshed.displayed).toBe("· Cache: 80% 5m")
+  expect(h.diagnostics.every((entry) => !("content" in entry) && !("prompt" in entry))).toBe(true)
+  h.dispose()
+})
+
+test("Desktop diagnostics are disabled by default", () => {
+  const h = host()
+  h.setMessages([assistant("a", 90)])
+  h.tick(301_001)
+  expect(h.diagnostics).toHaveLength(0)
   h.dispose()
 })

@@ -78,6 +78,11 @@ Pass options in the object form of `opencode.jsonc`:
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `cacheTtlMinutes` | `5` | How long a prompt cache entry lives after the last step. Raise it for providers with a longer cache lifetime. |
+| `debug` | `false` | Log Desktop cache diagnostics to the console, including completion events, selected usage, and displayed status. |
+
+Desktop diagnostics include session, server, and message IDs, timestamps, and
+cache token counts, but no prompts or message content. Keep `debug` disabled in
+shared configuration unless you are investigating a cache indicator issue.
 
 ## How it works
 
