@@ -126,7 +126,7 @@ The package follows the OpenCode v2 CLI plugin contract:
     "./gui-experimental": "./gui-experimental.cjs"
   },
   "dependencies": {
-    "@opencode/plugin": "latest"
+    "@opencode/plugin": "2.4.1"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.6.8",
@@ -141,6 +141,10 @@ The package follows the OpenCode v2 CLI plugin contract:
   `OPENTUI_FORCE_WCWIDTH is already registered`.
 - `"./tui"` is the TUI entry, built with `Plugin.define` from
   `@opencode/plugin/tui`.
+
+The SDK dependency is pinned to the tested OpenCode 2.4.1 release. Using
+`latest` can select a development build whose matching dependencies are not
+available from the registry, preventing fresh plugin installations.
 
 ## Development
 
