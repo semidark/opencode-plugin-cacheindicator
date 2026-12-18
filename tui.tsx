@@ -41,7 +41,7 @@ function CacheStatus(props: { context: Plugin.Context; sessionID: string }) {
 }
 
 export default Plugin.define({
-  id: "statusline",
+  id: "semidark.cacheindicator",
   setup(context) {
     return context.ui.slot({
       append: "prompt.footer.status",

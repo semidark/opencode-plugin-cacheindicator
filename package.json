@@ -1,15 +1,18 @@
 {
-  "name": "opencode-plugin-cacheindicator",
+  "name": "@semidark/opencode-plugin-cacheindicator",
   "version": "0.1.0",
   "description": "OpenCode TUI plugin: prompt cache status in the prompt footer",
   "type": "module",
   "license": "MIT",
-  "author": "Alexey Rehov <alexey.rehov@gmail.com>",
+  "author": "Semidark",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/semidark/opencode-plugin-cacheindicator.git"
   },
   "homepage": "https://github.com/semidark/opencode-plugin-cacheindicator#readme",
+  "bugs": {
+    "url": "https://github.com/semidark/opencode-plugin-cacheindicator/issues"
+  },
   "keywords": [
     "opencode",
     "opencode-plugin",
@@ -17,32 +20,42 @@
     "cache",
     "prompt-cache"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
     "index.ts",
     "cache.ts",
-    "tui.tsx",
+    "dist/tui.js",
     "gui-experimental.cjs"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build:gui": "bun build gui.ts --target browser --format cjs --outfile gui-experimental.cjs --external @opencode/plugin/gui --external solid-js"
+    "build:tui": "bun run build.ts",
+    "build:gui": "bun build gui.ts --target browser --format cjs --outfile gui-experimental.cjs --external @opencode/plugin/gui --external solid-js",
+    "test": "bun run build:tui && bun run build:gui && bun test",
+    "prepublishOnly": "bun run typecheck && bun run test"
   },
   "exports": {
     ".": "./index.ts",
-    "./tui": "./tui.tsx",
+    "./tui": "./dist/tui.js",
     "./gui-experimental": "./gui-experimental.cjs"
   },
   "dependencies": {
     "@opencode/plugin": "2.4.1"
   },
   "peerDependencies": {
-    "@opentui/core": ">=0.6.8",
-    "@opentui/solid": ">=0.6.8",
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
     "solid-js": ">=1.9.0"
   },
   "devDependencies": {
     "@opencode/theme": "^2.1.4",
+    "@opentui/core": "^0.9.7",
+    "@opentui/solid": "^0.9.7",
+    "@types/bun": "^1.4.5",
     "@types/node": "^24.0.0",
+    "solid-js": "^1.9.0",
     "typescript": "^5.9.0"
   }
 }

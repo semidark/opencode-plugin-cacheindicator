@@ -24,13 +24,13 @@ verification in the actual app; browser-only web clients do not load this entry.
 
 ## Install
 
-Add the GitHub repository to `plugins` in `opencode.jsonc`:
+Add the npm package to `plugins` in `opencode.jsonc`:
 
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["github:semidark/opencode-plugin-cacheindicator#main"]
+  "plugins": ["@semidark/opencode-plugin-cacheindicator"]
 }
 ```
 
@@ -41,6 +41,15 @@ remote server, list it in `cli.json` instead:
 // ~/.config/opencode/cli.json
 {
   "$schema": "https://opencode.ai/v2/cli.json",
+  "plugins": ["@semidark/opencode-plugin-cacheindicator"]
+}
+```
+
+Git installs still work:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
   "plugins": ["github:semidark/opencode-plugin-cacheindicator#main"]
 }
 ```
@@ -120,17 +129,18 @@ The package follows the OpenCode v2 CLI plugin contract:
 
 ```jsonc
 {
+  "name": "@semidark/opencode-plugin-cacheindicator",
   "exports": {
     ".": "./index.ts",
-    "./tui": "./tui.tsx",
+    "./tui": "./dist/tui.js",
     "./gui-experimental": "./gui-experimental.cjs"
   },
   "dependencies": {
     "@opencode/plugin": "2.4.1"
   },
   "peerDependencies": {
-    "@opentui/core": ">=0.6.8",
-    "@opentui/solid": ">=0.6.8",
+    "@opentui/core": ">=0.8.0",
+    "@opentui/solid": ">=0.8.0",
     "solid-js": ">=1.9.0"
   }
 }
@@ -149,17 +159,24 @@ available from the registry, preventing fresh plugin installations.
 ## Development
 
 ```sh
-npm install
-npm run typecheck
-bun run build:gui
-bun test
+bun install
+bun run typecheck
+bun run test          # build:tui + build:gui + bun test
 npm pack --dry-run
 ```
 
-OpenCode loads the TypeScript sources directly, so the package ships `index.ts`,
-`cache.ts`, and `tui.tsx` without a build step. The Desktop entry is a prebuilt
-CommonJS bundle; rebuild and commit `gui-experimental.cjs` after changing
-`gui.ts` or `cache.ts`.
+The server entry (`index.ts`, `cache.ts`) ships as TypeScript, but the TUI is
+distributed as the committed prebuilt `dist/tui.js` (built with the OpenTUI
+Solid compiler) to avoid runtime JSX compilation differences; rebuild and
+commit it with `bun run build:tui` whenever `tui.tsx` changes. The Desktop
+entry is a prebuilt CommonJS bundle; rebuild and commit
+`gui-experimental.cjs` after changing `gui.ts` or `cache.ts`. The Desktop
+entry targets the legacy Electron Desktop host; migration to the new
+`gui/plugin.toml` contract is tracked in a GitHub issue.
+
+To publish, bump `version` in `package.json`, commit, then push a tag:
+`git tag v<version> && git push --tags`. The `publish` workflow runs the
+checks and publishes to npm through OIDC trusted publishing with provenance.
 
 ## License
 
